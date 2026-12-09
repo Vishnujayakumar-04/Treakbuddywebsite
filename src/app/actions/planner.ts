@@ -112,8 +112,8 @@ const buildTripUserPrompt = (
 export async function generateItinerary(draft: TripDraft): Promise<TripItinerary> {
     try {
         if (!process.env.GROQ_API_KEY) {
-            console.error("[Planner] GROQ_API_KEY is not set in environment variables");
-            throw new Error("AI service not configured. Contact admin.");
+            console.error("[Planner] GROQ_API_KEY is missing");
+            throw new Error("AI service not configured. GROQ_API_KEY missing.");
         }
 
         const startDate = new Date(draft.startDate);
@@ -152,15 +152,25 @@ export async function generateItinerary(draft: TripDraft): Promise<TripItinerary
             throw new Error("AI returned invalid data format. Please try again.");
         }
 
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error);
-        const stack = error instanceof Error ? error.stack : undefined;
-        
+    } catch (error: any) {
         console.error("=== TRIP GENERATION FAILED ===");
-        console.error("Message:", message);
-        console.error("Stack:", stack);
+        console.error("Message:", error?.message);
+        console.error("Stack:", error?.stack);
+        console.error("Status:", error?.status);
         console.error("==============================");
         
+        // Return specific error messages
+        if (error?.status === 401) {
+            throw new Error('Invalid Groq API key. Check your GROQ_API_KEY.');
+        }
+        if (error?.status === 429) {
+            throw new Error('Groq API rate limit reached. Try again in a moment.');
+        }
+        if (error?.status === 413) {
+            throw new Error('Request too large. Reduce the prompt size.');
+        }
+        
+        const message = error instanceof Error ? error.message : String(error);
         throw new Error(message || "Failed to generate itinerary. Please try again.");
     }
 }
